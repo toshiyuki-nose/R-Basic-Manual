@@ -1,0 +1,55 @@
+---
+title: "From JSON to a task summary"
+output: html_document
+params:
+  snapshot: null
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- if (is.null(params$snapshot)) analyze() else params$snapshot
+s <- a$summary
+yen <- function(v) formatC(v,format="f",digits=0,big.mark=",")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC23 · Task API** · Source: `r s$source`
+
+<div class="kpis">
+<div>Tasks<strong>`r s$tasks`</strong></div>
+<div>Completed<strong>`r s$completed`</strong></div>
+<div>Open<strong>`r s$open`</strong></div>
+</div>
+
+## Completion rate: `r fmt(s$completion_pct,1)`%
+
+```{r rate, echo=FALSE, fig.width=9, fig.height=2.5, fig.alt="Completed and open task counts"}
+par(mar=c(4,7,1,1),las=1)
+barplot(c(s$completed,s$open),names.arg=c("Completed","Open"),horiz=TRUE,
+        col=c(teal,navy),border=NA,xlab="Tasks")
+```
+
+## Inspect the response
+
+```{r preview, echo=FALSE}
+knitr::kable(head(a$tasks,10),col.names=c("Task ID","Completed"))
+```
+
+The default fixture is a synthetic teaching sample. Live mode uses a separate
+public demonstration feed. The two sources can differ. Only validated IDs
+and boolean outcomes are exported.

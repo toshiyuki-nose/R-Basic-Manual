@@ -1,0 +1,74 @@
+---
+title: "UC01 | Order data quality"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+audit <- validate_orders()
+s <- audit$summary
+issues <- audit$issues
+```
+
+<style>
+.main-container {max-width: 1050px; color: #233448;}
+h1, h2 {color: #153956; font-weight: 600;}
+h2 {margin-top: 1.4em; font-size: 22px;}
+.metrics {display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0;}
+.metrics div {flex: 1; min-width: 120px; padding: 14px; background: #f0f5f8; border-top: 4px solid;}
+.metrics strong {display: block; font-size: 30px;}
+.table {font-size: 14px;}
+</style>
+
+**Source** · Synthetic order batches from `data/sample.csv` · Amounts in JPY
+
+<div class="metrics">
+<div>Orders checked<strong>`r s$records`</strong></div>
+<div style="color:#08665a">Pass<strong>`r s$passed`</strong></div>
+<div style="color:#915400">Review<strong>`r s$review`</strong></div>
+<div style="color:#aa3535">Fail<strong>`r s$failed`</strong></div>
+</div>
+
+**`r sprintf("%.1f%%", 100*s$passed/s$records)` passed every check.**
+`r if (s$failed > 0) "Resolve failed records before using them in sales totals." else "No blocking errors were found."`
+`r if (s$warnings > 0) "Confirm unusually large quantities with the order owner." else ""`
+
+## Findings by rule
+
+**Errors: `r s$errors`** · **Warnings: `r s$warnings`**.
+One order can have several findings. An error takes priority over a warning
+when assigning a record's status.
+
+```{r counts, echo=FALSE, fig.width=8, fig.height=3.2, fig.alt="Number of findings per validation rule"}
+if (nrow(issues)) {
+  counts <- sort(table(issues$rule))
+  par(mar = c(4, 8, 1, 1))
+  bars <- barplot(counts, horiz = TRUE, las = 1, border = NA,
+                  col = ifelse(names(counts) == "high_volume", "#b67313", "#aa4545"),
+                  xlim = c(0, max(counts) + 0.5), axes = FALSE)
+  text(counts, bars, labels = counts, pos = 4)
+} else {
+  cat("All records passed.")
+}
+```
+
+## Records to investigate
+
+Record numbers start at 1 after the CSV header. Check both copies of a
+duplicate ID against the source. A quantity above 100 triggers a review,
+even when the amount is correct.
+
+```{r details, echo=FALSE}
+if (nrow(issues)) {
+  details <- issues
+  details[is.na(details)] <- "(missing)"
+  knitr::kable(details, format = "html", escape = TRUE, row.names = FALSE,
+               col.names = c("Record", "Order", "Field", "Value", "Rule", "Level", "Reason"))
+}
+```
+
+## Scope
+
+These checks assume one row per shipped order with no discounts or taxes.
+A passing row may still contain an incorrect value that satisfies every rule.
+The workflow leaves corrections to the data owner.

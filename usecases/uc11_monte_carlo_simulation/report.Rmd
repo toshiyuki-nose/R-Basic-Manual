@@ -1,0 +1,84 @@
+---
+title: "Stocking decisions under uncertainty"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC11 · Single-period inventory simulation** · `r s$trials[1]` shared demand draws · Seed `r s$seed[1]`
+
+<div class="kpis">
+<div>Highest mean profit<strong>`r s$units[which.max(s$mean_jpy)]` units</strong></div>
+<div>Estimated mean<strong>`r yen(max(s$mean_jpy))` JPY</strong></div>
+<div>Lowest loss rate<strong>`r fmt(min(s$loss_pct))`%</strong></div>
+</div>
+
+## What do we gain by stocking more?
+
+Each policy faces the same simulated demand. Profit includes a fixed cost
+of JPY 25,000. Each unit costs JPY 900, sells for JPY 1,500, and returns
+JPY 300 if left unsold.
+
+```{r tradeoff, echo=FALSE, fig.width=9, fig.height=3.6, fig.alt="Estimated probability of loss and unmet demand for each stocking policy"}
+par(mar=c(4,4,1,1), las=1)
+barplot(rbind(s$loss_pct,s$shortage_pct), beside=TRUE, names.arg=s$units,
+        col=c(rust,teal), border=NA, ylim=c(0,110), xlab="Units stocked", ylab="Percent")
+legend("top",legend=c("Profit below zero","Demand exceeds stock"),
+       fill=c(rust,teal),bty="n",horiz=TRUE)
+```
+
+```{r risk, echo=FALSE}
+knitr::kable(data.frame(s$units, yen(s$mean_jpy), fmt(s$loss_pct), fmt(s$shortage_pct),
+                        yen(s$p05_jpy),yen(s$p95_jpy)),
+             col.names=c("Units","Mean JPY","Loss %","Shortage %","P05 JPY","P95 JPY"),align="rrrrrr")
+```
+
+P05 and P95 describe simulated profit outcomes. They measure variation
+between selling periods. A shortage means some demand went unfilled.
+
+## Compare the simulation with an exact calculation
+
+```{r exact, echo=FALSE}
+knitr::kable(data.frame(s$units,yen(s$mean_jpy),yen(s$exact_mean_jpy),yen(s$mcse_jpy),
+                        fmt(s$exact_loss_pct)), align="rrrrr",
+             col.names=c("Units","Simulated JPY","Exact JPY","MC error (SE)","Exact loss %"))
+```
+
+The exact mean weights each demand outcome by its assumed probability.
+Monte Carlo standard error estimates the sampling noise in the simulated
+mean. More draws reduce that noise, but cannot fix unrealistic assumptions.
+
+## Where does uncertainty enter?
+
+```{r demand, echo=FALSE}
+d <- a$distribution
+knitr::kable(data.frame(d$demand,fmt(100*d$probability),d$observed,
+                       yen(d$profit_70),yen(d$profit_100),yen(d$profit_130)),
+             col.names=c("Demand","Weight %","Draws","70 units","100 units","130 units"),
+             align="rrrrrr")
+```
+
+The last three columns show profit in yen for each demand level. Compare
+the cost of excess inventory with the risk of turning customers away.

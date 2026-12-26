@@ -16,10 +16,10 @@ The workflow is:
 
 # 2. Read CSV
 
-We use `read.csv()` to load a CSV file.
+We use `read.csv()` to load a CSV file. When you knit this document, R starts in `docs/`. The `..` in `../data/` takes you up to the project root. The companion script runs from the project root and uses `data/`.
 
 ```{r}
-sales_data <- read.csv("data/sample_sales.csv", stringsAsFactors = FALSE)
+sales_data <- read.csv("../data/sample_sales.csv", stringsAsFactors = FALSE)
 
 sales_data
 ```

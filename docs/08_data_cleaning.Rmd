@@ -1,7 +1,6 @@
 ---
 title: "08_data_cleaning"
 output: html_document
----;;;
 ---
 
 # 1. Introduction
@@ -155,4 +154,4 @@ In this chapter, we learned:
 
 Next chapter:
 
-**09_next_steps.Rmd**
+[Chapter 09: ggplot2 Basics](09_ggplot2_basics.Rmd)

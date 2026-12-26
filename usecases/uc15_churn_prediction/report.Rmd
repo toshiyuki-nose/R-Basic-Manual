@@ -1,0 +1,88 @@
+---
+title: "Detecting customer churn"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+pct <- function(v) ifelse(is.na(v), "N/A", paste0(fmt(100*v,1), "%"))
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC15 · Churn within 30 days** · Synthetic subscription customers · 101 trees
+
+<div class="kpis">
+<div>Forest AUC<strong>`r fmt(s$auc[3],3)`</strong></div>
+<div>Forest precision<strong>`r pct(s$precision[3])`</strong></div>
+<div>Forest recall<strong>`r pct(s$recall[3])`</strong></div>
+</div>
+
+## Compare a single tree with a forest
+
+<div class="scroll">
+```{r comparison, echo=FALSE}
+knitr::kable(s[c("model","accuracy","precision","recall","f1","auc","brier")],
+             format="html", digits=3, col.names=c("Model","Accuracy","Precision","Recall","F1","AUC","Brier"))
+```
+</div>
+
+The baseline uses the training event rate for every customer. Precision
+is undefined when no positive predictions are made. AUC measures ranking
+quality across thresholds. Brier score is mean squared probability error,
+so lower is better. Neither metric measures the effect of contacting a customer.
+
+```{r roc, echo=FALSE, fig.width=8, fig.height=4.3, fig.alt="ROC curves for the decision tree and random forest on held-out customers"}
+p <- a$predictions
+par(mar=c(4,4,1,1),las=1)
+if (length(unique(p$actual)) == 2) {
+  plot(0,0,type="n",xlim=c(0,1),ylim=c(0,1),xlab="False positive rate",ylab="True positive rate")
+  abline(0,1,col="grey60",lty=3)
+  for (model in c("tree","forest")) {
+    score <- p[[model]]
+    rates <- vapply(sort(unique(score),decreasing=TRUE),function(t) {
+      c(mean(score[p$actual==0]>=t),mean(score[p$actual==1]>=t))
+    },numeric(2))
+    lines(c(0,rates[1,]), c(0,rates[2,]), col=if(model=="tree") rust else teal,lwd=2)
+  }
+  legend("bottomright",c("Single tree","Forest"),col=c(rust,teal),lwd=2,bty="n")
+} else cat("ROC requires both outcome classes.")
+```
+
+The ROC curves compare detection and false alarms as the threshold changes.
+A better overall ranking need not catch more churners at a specific cutoff.
+
+## What happens at 0.50?
+
+```{r counts, echo=FALSE}
+knitr::kable(s[c("model","tp","fp","tn","fn")],
+             col.names=c("Model","Churners flagged","False alarms","Correct negatives","Missed churners"))
+```
+
+The forest misses **`r s$fn[3]`** churners compared with
+**`r s$fn[2]`** for the single tree. Consider both missed churners and
+the effort spent on false alarms before choosing a threshold.
+
+## How the forest works
+
+Each tree learns from a bootstrap sample of training customers. At each
+split it considers two randomly selected predictors. Averaging the churn
+fractions of the 101 reached leaves gives a risk score. These scores need
+independent calibration checks before operational use.

@@ -1,0 +1,6 @@
+source("scripts/analysis.R")
+orders <- read_sample("data/sample.csv")
+results <- sales_view(orders)
+export_results(results)
+print(results$summary)
+if ("--report" %in% commandArgs(trailingOnly = TRUE)) print(render_batch(orders))

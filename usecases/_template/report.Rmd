@@ -1,0 +1,27 @@
+---
+title: "Support tickets by channel"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+totals <- summarize_tickets()
+```
+
+## Which channel received the most tickets?
+
+The sample contains **`r sum(totals$tickets)` tickets** across
+`r nrow(totals)` channels. Each input row represents a separate batch.
+
+```{r totals, echo=FALSE}
+knitr::kable(totals, col.names = c("Channel", "Tickets"), row.names = FALSE)
+```
+
+```{r chart, echo=FALSE, fig.width=7, fig.height=3.5, fig.alt="Ticket totals by channel, in descending order"}
+barplot(totals$tickets, names.arg = totals$channel, ylab = "Tickets",
+        col = "#26756C", border = NA, las = 1)
+```
+
+**`r paste(totals$channel[totals$tickets == max(totals$tickets)], collapse = ", ")`**
+recorded the highest volume (`r max(totals$tickets)` tickets).
+Ticket counts alone cannot tell us how much time each channel required.

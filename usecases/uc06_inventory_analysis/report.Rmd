@@ -1,0 +1,99 @@
+---
+title: "Inventory review"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+result <- analyze_inventory()
+s <- result$summary
+p <- result$inventory
+actions <- result$actions
+yen <- function(x) formatC(x, digits = 0, format = "f", big.mark = ",")
+num <- function(x) ifelse(is.na(x), "N/A", sprintf("%.2f", x))
+```
+
+<style>
+.main-container {max-width:1050px; font-family:Arial,sans-serif;color:#19394c;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 14px;}
+.metrics {display:flex;flex-wrap:wrap;gap:10px;margin:20px 0;}
+.metrics div {flex:1;min-width:140px;padding:16px;background:#173b52;color:white;border-radius:5px;}
+.metrics div:last-child {background:#087166;}
+.metrics strong {display:block;font-size:26px;}
+.note {background:#fff4e1;border-left:4px solid #b55a19;padding:15px;}
+.scroll {overflow-x:auto;} table {font-variant-numeric:tabular-nums;font-size:14px;}
+</style>
+
+**UC06 · Synthetic inventory** · `r s$start` through `r s$end` · `r s$products` products
+
+<div class="metrics">
+<div>Closing stock · JPY<strong>`r yen(s$stock_jpy)`</strong></div>
+<div>Period turnover<strong>`r num(s$turnover)`</strong></div>
+<div>Inventory days<strong>`r num(s$inventory_days)`</strong></div>
+<div>Idle stock · JPY<strong>`r yen(s$idle_jpy)`</strong></div>
+</div>
+
+## Which items need review?
+
+<div class="note">
+<strong>Stockout: `r s$stockout` · Reorder: `r s$reorder` · Idle: `r s$idle`</strong><br>
+Check open purchase orders and supplier lead times before placing an order.
+Review idle stock separately for seasonality or recent receipts.
+</div>
+
+```{r chart, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Closing units and reorder points for items flagged for replenishment"}
+focus <- subset(p, status %in% c("Stockout", "Reorder"))
+if (nrow(focus)) {
+  focus <- focus[order(focus$on_hand - focus$reorder_point, decreasing = TRUE), ]
+  par(mar = c(4, 9, 1, 1))
+  pos <- barplot(focus$on_hand, names.arg = focus$product_name, horiz = TRUE,
+                 col = "#087166", border = NA, las = 1, cex.names = 0.88,
+                 xlim = c(0, max(focus$reorder_point) * 1.15), xlab = "Units")
+  points(focus$reorder_point, as.numeric(pos), pch = 18, col = "#b74f16", cex = 1.7)
+} else {
+  cat("No items triggered a replenishment review.")
+}
+```
+
+Teal bars show units on hand. Orange diamonds mark reorder points.
+A zero-length bar means that no stock remains.
+
+<div class="scroll">
+```{r priorities, echo=FALSE}
+if (nrow(actions)) {
+  a <- actions
+  knitr::kable(data.frame(a$product_name, a$abc, a$status, a$on_hand,
+                          a$reorder_point, num(a$cover_days), yen(a$stock_jpy)),
+               format = "html", escape = TRUE, align = "lllrrrr",
+               col.names = c("Product","ABC","Review","On hand","Point","Cover days","Stock JPY"))
+} else {
+  cat("No items require review under the sample rules.")
+}
+```
+</div>
+
+## How quickly did inventory move?
+
+Cost of goods sold was **JPY `r yen(s$cogs_jpy)`**. Average stock at cost was
+**JPY `r yen(s$average_jpy)`**. Turnover divides the first by the second
+for this period only. Inventory days use average stock, while cover days
+use closing units and the observed daily sales rate.
+
+<div class="scroll">
+```{r stock, echo=FALSE}
+knitr::kable(data.frame(p$product_id, p$product_name, p$opening_units, p$received,
+                        p$sold, p$on_hand, p$safety_units, p$reorder_point,
+                        num(p$turnover), num(p$inventory_days)),
+             format = "html", escape = TRUE, align = "llrrrrrrrr",
+             col.names = c("ID","Product","Open","In","Sold","Close","Safety",
+                           "Point","Turns","Days"))
+```
+</div>
+
+## How to interpret the thresholds
+
+The reorder point covers average sales during a fixed lead time plus a
+buffer for day-to-day variation. The example assumes no pending receipts
+or backorders. Stockouts may hide unmet demand, so recorded sales can
+understate future needs. N/A marks an undefined ratio. ABC labels are
+a separate illustration of revenue importance from UC05.

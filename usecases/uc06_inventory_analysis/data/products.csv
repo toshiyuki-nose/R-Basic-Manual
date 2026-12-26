@@ -1,0 +1,16 @@
+product_id,product_name,abc,unit_cost_jpy,lead_days,opening_units
+P01,Monitor,A,20000,4,48
+P02,Office chair,A,12500,6,40
+P03,Desk,A,8000,7,50
+P04,Keyboard,A,1800,3,112
+P05,Dock,B,3500,5,30
+P06,Webcam,B,2400,4,24
+P07,Headset,B,1500,6,65
+P08,Mouse,B,900,2,120
+P09,USB hub,C,800,5,7
+P10,Laptop stand,C,600,7,18
+P11,Desk lamp,C,450,4,16
+P12,HDMI cable,C,300,3,8
+P13,Mouse pad,C,250,2,26
+P14,Cable clips,C,100,4,30
+P15,Pen holder,C,150,5,0

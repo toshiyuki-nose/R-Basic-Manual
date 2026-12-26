@@ -1,0 +1,66 @@
+---
+title: "Predicting daily sales with XGBoost"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, digits=0,format="f",big.mark=",")
+pct <- function(v) paste0(fmt(v*100,1),"%")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC16 · XGBoost** · Synthetic daily sales · Final 30 days held out
+
+<div class="kpis">
+<div>Boosted MAE<strong>`r yen(s$mae_jpy[2])` JPY</strong></div>
+<div>Mean baseline MAE<strong>`r yen(s$mae_jpy[1])` JPY</strong></div>
+<div>Training days<strong>`r nrow(x)-30`</strong></div>
+</div>
+
+## Did the planned campaign explain sales variation?
+
+```{r sales, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Actual sales and XGBoost estimates across the held-out month"}
+p <- a$predictions
+par(mar=c(4,5,1,1),las=1)
+plot(p$date,p$actual/1000,type="o",pch=16,col=navy,lwd=2,xlab="",ylab="JPY thousands",
+     ylim=extendrange(c(p$actual,p$xgboost,p$baseline)/1000,f=0.15))
+lines(p$date,p$xgboost/1000,col=teal,lwd=2,pch=1,type="o")
+abline(h=p$baseline[1]/1000,col=rust,lty=2)
+```
+
+Navy dots show actual sales. Teal circles show estimates using planned ad
+spend, a promotion flag and weekend status. The dashed line is the training mean.
+
+```{r scores, echo=FALSE}
+knitr::kable(s,digits=2,col.names=c("Model","MAE (JPY)","RMSE (JPY)"))
+```
+
+## Five largest absolute misses
+
+```{r misses, echo=FALSE}
+p$error <- p$actual - p$xgboost
+knitr::kable(head(p[order(-abs(p$error)),],5),row.names=FALSE,digits=0)
+```
+
+A positive error means the model predicted too little. Evaluate another
+time period before using these estimates for planning. Advertising is a
+predictor here. The comparison cannot establish incremental ad revenue.

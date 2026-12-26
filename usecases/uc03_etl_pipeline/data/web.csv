@@ -1,0 +1,8 @@
+order_id,order_date,region,quantity,unit_price
+w01,2025-06-01, East ,2,500
+W02,2025-06-02,WEST,1,2000
+W03,2025-06-03,central,3,500
+W04,2025-06-04,east,5,500
+W05,2025-06-31,West,1,800
+ d01 ,2025-06-06,West,3,600
+W07,2025-06-07,East,-1,900

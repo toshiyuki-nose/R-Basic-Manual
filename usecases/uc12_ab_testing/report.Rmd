@@ -1,0 +1,72 @@
+---
+title: "Comparing conversion rates"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC12 · Fixed-horizon A/B test** · Synthetic randomized experiment · Two-sided test at 5%
+
+<div class="kpis">
+<div>B minus A<strong>`r fmt(s$difference_pp)` pp</strong></div>
+<div>Relative lift<strong>`r fmt(s$relative_lift_pct)`%</strong></div>
+<div>p-value<strong>`r format.pval(s$p_value,digits=4)`</strong></div>
+</div>
+
+## How much did conversion change?
+
+```{r rates, echo=FALSE}
+v <- a$variants
+knitr::kable(v, digits=2, col.names=c("Variant","Users","Converted","Did not convert","Rate (%)"))
+```
+
+Percentage points (pp) measure the absolute difference. Relative lift
+divides that difference by the control rate.
+
+```{r effect, echo=FALSE, fig.width=9, fig.height=2.3, fig.alt="Difference in conversion rates with 95 percent confidence interval and zero reference"}
+par(mar=c(4,2,1,2))
+plot(0,0,type="n",xlim=extendrange(c(0,s$lower_pp,s$upper_pp),f=0.12),
+     ylim=c(0,1),yaxt="n",ylab="",xlab="B minus A (percentage points)",bty="n")
+abline(v=0,col=rust,lty=2,lwd=2)
+segments(s$lower_pp,0.45,s$upper_pp,0.45,col=teal,lwd=4)
+points(s$difference_pp,0.45,pch=19,cex=1.6,col=navy)
+text(c(s$lower_pp,s$upper_pp),0.71,fmt(c(s$lower_pp,s$upper_pp)),col=navy)
+```
+
+<div class="note">
+**`r s$decision`** · The estimated B minus A difference has a 95% confidence
+interval of **`r fmt(s$lower_pp)` to `r fmt(s$upper_pp)` percentage points**.
+The dashed line marks equal conversion rates.
+</div>
+
+## Is the observed change large enough?
+
+Suppose a rollout needs at least one extra conversion per 100 users.
+Compare the lower confidence bound with that one-point target.
+Statistical significance alone does not establish a business case.
+
+These results assume independent randomized users, one outcome per user,
+a common observation window and a preselected stopping rule. Aggregate
+counts cannot verify those conditions.

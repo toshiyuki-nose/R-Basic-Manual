@@ -1,0 +1,71 @@
+---
+title: "Do delivery times differ by route?"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC07 · Independent samples** · Synthetic shipment times · Two-sided Welch t-test
+
+<div class="kpis">
+<div>South minus North<strong>`r fmt(s$difference_hours)` h</strong></div>
+<div>95% confidence interval<strong>`r fmt(s$lower)` to `r fmt(s$upper)` h</strong></div>
+<div>p-value<strong>`r format.pval(s$p_value, digits=3)`</strong></div>
+</div>
+
+## How large is the difference?
+
+A negative difference means the South route took less time on average.
+The points show individual shipments. The diamonds show group means.
+
+```{r times, echo=FALSE, fig.width=9, fig.height=2.8, fig.alt="Shipment times and the mean for each route"}
+par(mar=c(4,5,1,1), las=1)
+plot(range(x$hours), c(0.5,2.5), type="n", xlab="Delivery time (hours)", ylab="", yaxt="n")
+axis(2, 1:2, a$routes$route)
+for (i in 1:2) {
+  h <- sort(x$hours[x$route == a$routes$route[i]])
+  points(h, i + rep(c(-0.1,0.1), length.out=length(h)), pch=16, col=c(navy,teal)[i])
+  points(mean(h), i, pch=23, cex=1.8, bg="#ffc85c", col=navy)
+}
+```
+
+```{r groups, echo=FALSE}
+knitr::kable(a$routes, digits=2, col.names=c("Route","Shipments","Mean hours","SD hours"))
+```
+
+## Test the difference against zero
+
+The null hypothesis is equal population means. The alternative allows
+a difference in either direction. We set alpha to 0.05 before testing.
+
+<div class="note">
+**`r s$decision`** · t = `r fmt(s$t)`, df = `r fmt(s$df)`.
+`r if (s$p_value < s$alpha) "The data provide evidence of a difference in mean times." else "The data do not establish a difference. Equality has not been proved."`
+</div>
+
+The p-value measures how unusual a test statistic at least this extreme
+would be under the null model. It does not give the probability that the
+null is true. Compare the entire interval with the time saving that would
+justify changing operations. Differences in distance or parcel mix could
+also explain the observed gap.

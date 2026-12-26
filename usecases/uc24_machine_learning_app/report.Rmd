@@ -1,0 +1,59 @@
+---
+title: "Exploring purchase probability"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+yen <- function(v) formatC(v,format="f",digits=0,big.mark=",")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC24 · Purchase simulator** · Synthetic customers · 30-day outcome
+
+<div class="kpis">
+<div>Default probability<strong>`r fmt(100*a$scenarios$probability[3],1)`%</strong></div>
+<div>Flagged at 0.50<strong>`r s$flagged[2]`</strong></div>
+<div>Buyers reached<strong>`r s$hits[2]`</strong></div>
+</div>
+
+## How does the estimate move with cart size?
+
+```{r curve, echo=FALSE, fig.width=9, fig.height=3.6, fig.alt="Purchase probability for cart sizes zero to six"}
+p <- a$scenarios
+par(mar=c(4,4,1,1),las=1)
+plot(p$cart_items,100*p$probability,type="o",pch=16,col=teal,lwd=2,
+     ylim=c(0,100),xlab="Items in cart",ylab="Probability (%)")
+abline(h=50,col=rust,lty=2)
+```
+
+This scenario fixes visits at five and days since the last visit at seven.
+The dashed line marks the decision threshold. Associations between cart
+size and purchases do not establish the effect of adding an item.
+
+## Compare thresholds on held-out customers
+
+```{r thresholds, echo=FALSE}
+knitr::kable(s,digits=3)
+```
+
+Run `shiny::runApp(".")` in the UC24 folder. Move the threshold from 0.50
+to 0.30 while keeping the customer unchanged. The decision and the number
+flagged can change while the probability stays fixed.

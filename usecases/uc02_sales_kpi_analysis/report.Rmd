@@ -1,0 +1,104 @@
+---
+title: "Sales performance"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+k <- analyze_sales()
+m <- k$monthly
+s <- k$summary
+last <- tail(m, 1)
+yen <- function(x) formatC(x, format = "f", big.mark = ",", digits = 0)
+avg <- function(x) formatC(x, format = "f", big.mark = ",", digits = 2)
+pct <- function(x) ifelse(is.na(x), "N/A", sprintf("%+.2f%%", x))
+```
+
+<style>
+.main-container {max-width: 1020px; color: #193449; font-family: Arial, sans-serif;}
+h1 {font-weight: 700; letter-spacing: -1px;}
+h2 {font-size: 21px; font-weight: bold; margin: 1.6em 0 .7em;}
+.period {text-transform: uppercase; letter-spacing: 1.5px; color: #216e6a;}
+.stats {display:flex; flex-wrap:wrap; gap:12px; margin:20px 0;}
+.stats div {flex:1; min-width:180px; padding:18px; color:white; background:#183b55; border-radius:6px;}
+.stats div:first-child {background:#096a62;}
+.stats strong {display:block; font-size:28px;}
+.note {padding:15px; border-left:4px solid #068579; background:#edf7f5;}
+table {font-variant-numeric:tabular-nums; font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+<div class="period">UC02 · Synthetic orders · `r m$month[1]` to `r last$month`</div>
+<div class="stats">
+<div>Sales · JPY<strong>`r yen(s$sales_jpy)`</strong></div>
+<div>Orders<strong>`r s$orders`</strong></div>
+<div>Average order · JPY<strong>`r avg(s$aov_jpy)`</strong></div>
+</div>
+
+## What changed in the latest month?
+
+<div class="note">
+<strong>`r last$month`</strong> · Sales `r pct(last$sales_mom_pct)` · Orders `r pct(last$orders_mom_pct)` · Average order `r pct(last$aov_mom_pct)`
+</div>
+
+```{r readout, echo=FALSE, results='asis'}
+if (is.na(last$sales_mom_pct)) {
+  cat("No comparable prior month with positive sales is available.")
+} else if (last$sales_mom_pct > 0 && last$aov_mom_pct < 0) {
+  cat("More orders outweighed a drop in average order value. Check whether the extra volume came from repeat customers before attributing it to acquisition.")
+} else {
+  cat("Sales equal order count times average order value. Compare both components to understand the change.")
+}
+```
+
+```{r trend, echo=FALSE, fig.width=9, fig.height=3, fig.alt="Sales in yen by observed month"}
+par(mar = c(3, 1, 1, 1))
+peak <- max(1, m$sales_jpy)
+x <- barplot(m$sales_jpy, names.arg = m$month, border = NA, axes = FALSE,
+             col = ifelse(m$month == last$month, "#08766b", "#8bb5c9"),
+             ylim = c(0, peak * 1.22))
+text(x, m$sales_jpy, labels = yen(m$sales_jpy), pos = 3, col = "#183b55")
+```
+
+<div class="scroll">
+```{r monthly, echo=FALSE}
+knitr::kable(data.frame(m$month, yen(m$sales_jpy), pct(m$sales_mom_pct),
+                        m$orders, pct(m$orders_mom_pct), avg(m$aov_jpy),
+                        pct(m$aov_mom_pct)), format = "html", align = "lrrrrrr",
+             col.names = c("Month", "Sales (JPY)", "Sales MoM", "Orders",
+                           "Orders MoM", "AOV (JPY)", "AOV MoM"))
+```
+</div>
+
+MoM compares consecutive calendar months. N/A indicates a missing or zero
+baseline. Average order value (AOV) equals total sales divided by orders.
+
+## Where did sales come from?
+
+```{r mix, echo=FALSE, fig.width=9, fig.height=3, fig.alt="Category and region totals on the same yen scale"}
+par(mfrow = c(1, 2), mar = c(2, 7, 3, 1))
+limit <- max(1, k$category$sales_jpy, k$region$sales_jpy) * 1.5
+for (key in c("category", "region")) {
+  d <- k[[key]]
+  y <- barplot(rev(d$sales_jpy), names.arg = rev(d[[key]]), horiz = TRUE,
+               col = if (key == "category") "#08766b" else "#315e81",
+               border = NA, las = 1, axes = FALSE, xlim = c(0, limit),
+               main = paste("Sales by", key, "(JPY)"), cex.names = 0.85)
+  text(rev(d$sales_jpy), y, labels = yen(rev(d$sales_jpy)), pos = 4, cex = 0.8)
+}
+```
+
+```{r breakdown, echo=FALSE, results='asis'}
+for (key in c("category", "region")) {
+  d <- k[[key]]
+  share <- ifelse(is.na(d$share_pct), "N/A", sprintf("%.2f%%", d$share_pct))
+  print(knitr::kable(data.frame(d[[key]], yen(d$sales_jpy), share,
+                                d$orders, avg(d$aov_jpy)), format = "html",
+                     escape = TRUE, align = "lrrrr",
+                     col.names = c(tools::toTitleCase(key), "Sales (JPY)",
+                                   "Sales share", "Orders", "AOV (JPY)")))
+}
+```
+
+Both views cover the same orders. Adding the two sets of totals would
+double-count sales. Revenue alone does not measure profitability.

@@ -1,0 +1,85 @@
+---
+title: "UC03 | Order pipeline"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+read_snapshot <- function() {
+  path <- "output/warehouse.sqlite"
+  if (!file.exists(path)) stop("Run run.R before knitting this report.")
+  con <- DBI::dbConnect(RSQLite::SQLite(), path, flags = RSQLite::SQLITE_RO)
+  on.exit(DBI::dbDisconnect(con))
+  DBI::dbWithTransaction(con, {
+    s <- DBI::dbGetQuery(con, "SELECT * FROM run_log ORDER BY run_id DESC LIMIT 1")
+    bad <- DBI::dbGetQuery(con, "SELECT source, record, order_id, reason FROM rejected
+                                ORDER BY source, record")
+    sources <- DBI::dbGetQuery(con, "
+      SELECT source, COUNT(*) AS extracted, SUM(ok) AS loaded,
+             SUM(1-ok) AS rejected, SUM(sales) AS sales_jpy
+      FROM (SELECT source, 1 AS ok, sales_jpy AS sales FROM orders
+            UNION ALL SELECT source, 0, 0 FROM rejected)
+      GROUP BY source ORDER BY source")
+    stopifnot(nrow(s) == 1, sum(sources$extracted) == s$extracted,
+              sum(sources$loaded) == s$accepted, nrow(bad) == s$rejected,
+              sum(sources$sales_jpy) == s$sales_jpy)
+    list(summary = s, sources = sources, rejected = bad)
+  })
+}
+view <- read_snapshot()
+s <- view$summary
+d <- view$sources
+```
+
+<style>
+.main-container {font-family:Arial,sans-serif;color:#18384e;max-width:960px;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin-top:32px;}
+.metrics {display:flex;flex-wrap:wrap;gap:12px;margin:22px 0;}
+.metrics div {flex:1;min-width:130px;background:#ebf3f6;padding:16px;border-top:4px solid;}
+.metrics strong {display:block;font-size:28px;}
+table {font-variant-numeric:tabular-nums;}
+</style>
+
+**Verified SQLite snapshot** · Run `r s$run_id` · `r s$loaded_utc` UTC
+
+<div class="metrics">
+<div>Extracted<strong>`r s$extracted`</strong></div>
+<div style="color:#00665a">Loaded<strong>`r s$accepted`</strong></div>
+<div style="color:#984300">Held for review<strong>`r s$rejected`</strong></div>
+<div>Sales · JPY<strong>`r format(s$sales_jpy, big.mark=",", scientific=FALSE)`</strong></div>
+</div>
+
+## Did every order reach a destination?
+
+**`r sprintf("%.1f%%",100*s$accepted/s$extracted)`** of the source records
+entered the sales table. The rest are in the rejection table and contribute
+nothing to reported sales. Both counts and the sales total match the run log.
+
+```{r flow, echo=FALSE, fig.width=8, fig.height=2.6, fig.alt="Loaded and rejected records by source"}
+par(mar = c(4, 5, 3, 1))
+colors <- c("#08776b", "#da802a")
+barplot(rbind(d$loaded, d$rejected), names.arg = d$source, horiz = TRUE,
+        col = colors, border = NA, xlab = "Source records", las = 1)
+legend("top", inset = c(0,-0.34), xpd = NA, horiz = TRUE, bty = "n",
+       legend = c("Loaded", "Held for review"), fill = colors, border = NA)
+```
+
+```{r reconciliation, echo=FALSE}
+knitr::kable(d, col.names = c("Source", "Extracted", "Loaded", "Held", "Sales (JPY)"),
+             format.args = list(big.mark = ",", scientific = FALSE))
+```
+
+## What needs attention?
+
+```{r issues, echo=FALSE}
+if (nrow(view$rejected)) {
+  knitr::kable(view$rejected, format = "html", escape = TRUE,
+               col.names = c("Source", "Record", "Original ID", "Reason"))
+} else {
+  cat("No records require review.")
+}
+```
+
+Use the source and record number to find the input row. Check duplicate IDs
+across both feeds before correcting the source and reloading the full batch.
+The run log counts successful loads. Repeated loads replace the current
+snapshot, so never add their sales totals together.

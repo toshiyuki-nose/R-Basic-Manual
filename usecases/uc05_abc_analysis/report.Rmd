@@ -1,0 +1,98 @@
+---
+title: "Product sales concentration"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+audit <- analyze_abc()
+p <- audit$products
+s <- audit$summary
+groups <- audit$classes
+yen <- function(x) formatC(x, format = "f", digits = 0, big.mark = ",")
+pct <- function(x) sprintf("%.2f%%", x)
+palette_abc <- c(A = "#007368", B = "#487da8", C = "#b5c4cc")
+```
+
+<style>
+.main-container {max-width:1040px; color:#18384f; font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 14px;}
+.metrics {display:flex;flex-wrap:wrap;gap:12px;margin:20px 0;}
+.metrics div {flex:1;min-width:130px;padding:16px;color:white;background:#193d55;border-radius:5px;}
+.metrics div:last-child {background:#007368;}
+.metrics strong {display:block;font-size:27px;}
+.note {background:#edf6f5;border-left:4px solid #007368;padding:16px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC05 · ABC and Pareto analysis** · Synthetic office supplies · `r s$lines` sales lines
+
+<div class="metrics">
+<div>Total sales · JPY<strong>`r yen(s$sales_jpy)`</strong></div>
+<div>Products<strong>`r s$products`</strong></div>
+<div>Class A products<strong>`r groups$products[1]`</strong></div>
+<div>Class A share<strong>`r pct(groups$sales_pct[1])`</strong></div>
+</div>
+
+## How concentrated are sales?
+
+<div class="note">
+The top 20% of products, rounded up to <strong>`r s$top20_products`</strong>,
+account for <strong>`r pct(s$top20_sales_pct)`</strong> of revenue.
+The smallest set of complete sales tiers reaching `r s$a_cut_pct`% contains
+`r groups$products[1]` products. This is the Class A review list.
+</div>
+
+## Pareto chart
+
+Bars show sales in yen on the left axis. The orange line tracks cumulative
+sales share on the right. Dashed guides mark the two classification targets.
+
+```{r pareto, echo=FALSE, fig.width=10, fig.height=5.1, fig.alt="Product sales in descending order with cumulative revenue share and ABC thresholds"}
+par(mar = c(4, 6, 3, 4), las = 1, family = "sans")
+ceiling_y <- max(p$sales_jpy) * 1.3
+centers <- barplot(p$sales_jpy, names.arg = p$product_id, axes = FALSE,
+                   border = NA, col = palette_abc[p$class], cex.names = 0.85,
+                   ylim = c(0, ceiling_y), yaxs = "i", xlab = "Product ID")
+ticks <- pretty(c(0, ceiling_y))
+axis(2, at = ticks, labels = yen(ticks), cex.axis = 0.8)
+axis(4, at = seq(0, ceiling_y, length.out = 6), labels = paste0(seq(0,100,20), "%"),
+     col.axis = "#a64313", cex.axis = 0.85)
+abline(h = ceiling_y * c(s$a_cut_pct, s$b_cut_pct) / 100, lty = 2, col = "#8a979d")
+lines(as.numeric(centers), ceiling_y * p$cumulative_jpy / s$sales_jpy,
+      type = "o", col = "#bf511a", lwd = 2, pch = 16)
+mtext("Sales (JPY)", side = 3, adj = 0, line = 1, font = 2)
+mtext("Cumulative share", side = 3, adj = 1, line = 1, col = "#a64313")
+```
+
+**Teal · A** &nbsp; **Blue · B** &nbsp; **Gray · C** &nbsp; | &nbsp;
+Targets: `r s$a_cut_pct`% and `r s$b_cut_pct`%
+
+## Review priorities
+
+```{r groups, echo=FALSE}
+knitr::kable(data.frame(groups$class, groups$products, pct(groups$product_pct),
+                        yen(groups$sales_jpy), pct(groups$sales_pct)),
+             format = "html", align = "lrrrr",
+             col.names = c("Class", "Products", "Product share", "Sales (JPY)", "Sales share"))
+```
+
+Review availability and supply constraints for A first. Watch B for changes
+in demand. Check margins and product dependencies before reducing the C range.
+Sales alone cannot establish profitability or stock requirements.
+
+## Product ranking
+
+<div class="scroll">
+```{r ranking, echo=FALSE}
+knitr::kable(data.frame(p$position, p$product_id, p$product_name, yen(p$sales_jpy),
+                        pct(p$share_pct), pct(p$cumulative_pct), p$class),
+             format = "html", escape = TRUE, align = "rllrrrl",
+             col.names = c("Rank", "ID", "Product", "Sales (JPY)", "Share", "Cumulative", "Class"))
+```
+</div>
+
+The product that reaches a target stays in the current class. Products with
+equal revenue stay together, so actual shares can exceed the targets.
+Class decisions use unrounded totals.

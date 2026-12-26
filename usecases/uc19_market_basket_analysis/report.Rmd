@@ -1,0 +1,67 @@
+---
+title: "Products bought together"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, digits=0,format="f",big.mark=",")
+pct <- function(v) paste0(fmt(v*100,1),"%")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC19 · Market basket analysis** · Synthetic checkout data
+
+<div class="kpis">
+<div>Baskets<strong>`r s$baskets`</strong></div>
+<div>Distinct items<strong>`r s$items`</strong></div>
+<div>Rules retained<strong>`r s$rules`</strong></div>
+</div>
+
+## What appears together more often than expected?
+
+Minimum support is `r pct(s$min_support)`. Minimum confidence is
+`r pct(s$min_confidence)`. A lift above one means the second item occurs
+more often in baskets containing the first than it does overall.
+
+```{r lift, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Lift for directed pairs compared with a reference value of one"}
+r <- a$rules
+if (nrow(r)) {
+  show <- head(r, 10)
+  par(mar=c(4,10,1,1),las=1)
+  barplot(rev(show$lift),names.arg=rev(paste(show$from,"->",show$to)),
+          horiz=TRUE,col=teal,border=NA,xlab="Lift",cex.names=0.85,
+          xlim=c(0,max(1,show$lift)*1.1))
+  abline(v=1,lty=2,col=rust,lwd=2)
+} else cat("No pairs passed both thresholds.")
+```
+
+## Check both directions
+
+```{r rules, echo=FALSE}
+if (nrow(r)) knitr::kable(r,format="html",escape=TRUE,digits=3)
+```
+
+Support is the fraction of all baskets containing both items. Confidence is
+the fraction of baskets with the first item that also contain the second.
+Reversing a pair preserves support and lift but can change confidence.
+The arrows indicate conditions, not purchase order. Verify patterns in a
+larger independent sample before testing a bundle.

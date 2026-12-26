@@ -1,0 +1,71 @@
+---
+title: "From daily records to a weekly outlook"
+output: html_document
+params:
+  snapshot: null
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- if (is.null(params$snapshot)) analyze() else params$snapshot
+s <- a$summary
+yen <- function(v) formatC(v,format="f",digits=0,big.mark=",")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC25 · Integrated daily sales** · Synthetic feed → validation → SQLite → prediction
+
+<div class="kpis">
+<div>Loaded days<strong>`r s$loaded` / `r s$received`</strong></div>
+<div>Sales · JPY<strong>`r yen(s$sales_jpy)`</strong></div>
+<div>Daily mean · JPY<strong>`r yen(s$daily_mean)`</strong></div>
+<div>Next week · JPY<strong>`r yen(s$next_week)`</strong></div>
+</div>
+
+## What did the quality checks exclude?
+
+```{r rejects, echo=FALSE}
+if (s$held) knitr::kable(a$rejected,format="html",escape=TRUE,row.names=FALSE) else cat("No rejected rows.")
+```
+
+## Does a trend improve on repeating the last week?
+
+The last 14 days were withheld. Repeating the final training week twice
+gave mean absolute error of JPY **`r yen(s$baseline_mae)`**. The weekday
+and trend model gave JPY **`r yen(s$model_mae)`**.
+
+```{r test, echo=FALSE, fig.width=9, fig.height=3.5, fig.alt="Actual sales, trend forecast and weekly benchmark during the holdout"}
+b <- a$backtest
+par(mar=c(4,5,1,1),las=1)
+matplot(cbind(b$actual,b$forecast,b$prior_week)/1000,type="o",lty=1:3,pch=c(16,1,3),
+        col=c(navy,teal,rust),xlab="Holdout day",ylab="Thousands of JPY")
+```
+
+Navy dots show actuals, teal circles the model, and orange crosses the
+weekly benchmark. The model below was refitted on every accepted day.
+
+## Seven-day forecast
+
+```{r forecast, echo=FALSE}
+knitr::kable(a$future,digits=0,col.names=c("Date","Forecast (JPY)","95% lower","95% upper"))
+```
+
+These individual prediction limits assume a stable trend, weekday effects
+and independent errors of constant variance. They do not give a joint
+interval for the weekly total. Check missing days and upcoming promotions
+before interpreting any projection.

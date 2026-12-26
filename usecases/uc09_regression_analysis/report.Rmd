@@ -1,0 +1,85 @@
+---
+title: "Predicting store orders"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC09 · Store order prediction** · `r nrow(a$residuals)` training stores · `r nrow(a$predictions)` held-out stores
+
+<div class="kpis">
+<div>Multiple regression MAE<strong>`r fmt(s$mae[3])` orders</strong></div>
+<div>Visitors only MAE<strong>`r fmt(s$mae[2])` orders</strong></div>
+<div>Training mean MAE<strong>`r fmt(s$mae[1])` orders</strong></div>
+</div>
+
+## How well did the models predict unseen stores?
+
+The baseline always predicts the training mean. Simple regression uses
+visitors. Multiple regression adds staff hours. Both error metrics use
+orders as their unit. Lower is better. RMSE gives larger errors more weight.
+
+```{r metrics, echo=FALSE}
+knitr::kable(s, digits=2, col.names=c("Model","Mean absolute error","Root mean squared error"))
+```
+
+```{r diagnostics, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Held-out predictions versus observed orders and training residuals versus fitted values"}
+p <- a$predictions
+d <- a$residuals
+par(mfrow=c(1,2), mar=c(4,4,3,1), las=1)
+bounds <- range(p$actual,p$multiple)
+plot(p$actual,p$multiple, xlim=bounds, ylim=bounds, pch=19, col=teal,
+     xlab="Actual orders", ylab="Predicted orders", main="Test stores")
+abline(0,1,lty=2,col=navy)
+plot(d$fitted,d$residual, pch=19,col=teal, xlab="Fitted orders",ylab="Actual minus fitted",
+     main="Training residuals")
+abline(h=0,lty=2,col=rust)
+```
+
+Points close to the diagonal indicate accurate predictions. In the residual
+plot, look for curves or widening scatter that could challenge the linear model.
+
+## Multiple regression coefficients
+
+```{r coefficients, echo=FALSE}
+knitr::kable(a$coefficients, digits=3, col.names=c("Term","Estimate","95% lower","95% upper"))
+```
+
+Holding visitors fixed, one additional staff hour is associated with
+`r fmt(a$coefficients$estimate[3])` more predicted orders in this example.
+This association does not establish the effect of changing staffing.
+
+## Individual predictions
+
+<div class="scroll">
+```{r predictions, echo=FALSE}
+knitr::kable(p, digits=2, format="html", escape=TRUE,
+             col.names=c("Store","Actual","Mean","Simple","Multiple","95% lower","95% upper"))
+```
+</div>
+
+The last two columns give a model-based prediction interval for one new
+store. The small test set gives a limited view of future accuracy.
+These are conditional estimates given visitor counts and staffing,
+so both inputs must be available at prediction time.

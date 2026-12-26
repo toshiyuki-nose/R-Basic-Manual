@@ -1,0 +1,25 @@
+ticket_id,topic,text
+T101,Delivery,My parcel arrived late.
+T102,Delivery,Delivery tracking shows no update.
+T103,Delivery,The parcel is missing.
+T104,Delivery,Please update the delivery address.
+T105,Delivery,Tracking says the parcel arrived.
+T106,Delivery,Late delivery again.
+T107,Delivery,Parcel tracking is missing.
+T108,Delivery,Delivery address is incorrect.
+T109,Billing,Please refund the duplicate charge.
+T110,Billing,My invoice shows a duplicate charge.
+T111,Billing,Invoice amount is incorrect.
+T112,Billing,Payment failed again.
+T113,Billing,Refund for the extra charge.
+T114,Billing,Please update my invoice.
+T115,Billing,Payment shows a duplicate charge.
+T116,Billing,Refund is still missing.
+T117,Access,Password reset failed.
+T118,Access,Cannot login to my account.
+T119,Access,The reset link expired.
+T120,Access,Login code is missing.
+T121,Access,My account is locked.
+T122,Access,Please send a password reset link.
+T123,Access,Account login failed again.
+T124,Access,Password reset code expired.

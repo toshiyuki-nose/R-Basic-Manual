@@ -57,16 +57,16 @@ R uses a working directory as the starting point for relative file paths.
 getwd()
 ```
 
-This manual uses paths such as:
+When you knit this document, R starts in `docs/`. The following paths use `..` to go up one level to the project root before entering `data/` or `output/`:
 
 ```text
-data/sample_sales_19.csv
-output/analysis_result.csv
+../data/sample_sales_19.csv
+../output/analysis_result_19.csv
 ```
 
 These are **relative paths**.
 
-For the examples in this chapter, run the script from the repository root so that the `data` and `output` directories can be found correctly.
+Run the companion R script from the project root. Its paths start with `data/` and `output/` because you are already in the project root.
 
 ---
 
@@ -78,7 +78,7 @@ Chapter 07 already used `read.csv()`. Here, we review it as part of the complete
 
 ```{r}
 sales_data <- read.csv(
-  "data/sample_sales_19_19.csv"
+  "../data/sample_sales_19.csv"
 )
 
 sales_data
@@ -123,7 +123,7 @@ The sample file in this chapter uses tab-separated values.
 
 ```{r}
 text_data <- read.table(
-  "data/sample_sales_19.txt",
+  "../data/sample_sales_19.txt",
   header = TRUE,
   sep = "\t"
 )
@@ -164,7 +164,7 @@ Then read an Excel file:
 
 ```{r}
 excel_data <- read_excel(
-  "data/sample_sales_19.xlsx"
+  "../data/sample_sales_19.xlsx"
 )
 
 excel_data
@@ -189,7 +189,7 @@ For example, this absolute path may work only on one machine:
 Inside a project, prefer a relative path:
 
 ```{r}
-csv_path <- "data/sample_sales_19.csv"
+csv_path <- "../data/sample_sales_19.csv"
 
 sales_from_path <- read.csv(csv_path)
 
@@ -233,7 +233,7 @@ Create the output directory if necessary.
 
 ```{r}
 dir.create(
-  "output",
+  "../output",
   showWarnings = FALSE
 )
 ```
@@ -243,7 +243,7 @@ Then export the result.
 ```{r}
 write.csv(
   analysis_result,
-  "output/analysis_result.csv",
+  "../output/analysis_result_19.csv",
   row.names = FALSE
 )
 ```
@@ -261,7 +261,7 @@ The exported CSV can be opened by spreadsheet software or used by another data t
 ```{r}
 write.table(
   analysis_result,
-  "output/analysis_result.txt",
+  "../output/analysis_result_19.txt",
   sep = "\t",
   row.names = FALSE,
   quote = FALSE
@@ -297,7 +297,7 @@ Then export a data frame.
 ```{r}
 write_xlsx(
   analysis_result,
-  "output/analysis_result.xlsx"
+  "../output/analysis_result_19.xlsx"
 )
 ```
 
@@ -314,7 +314,7 @@ Sometimes we want to preserve an R object rather than export it as a general-pur
 ```{r}
 saveRDS(
   analysis_result,
-  "output/analysis_result.rds"
+  "../output/analysis_result_19.rds"
 )
 ```
 
@@ -322,7 +322,7 @@ Load it again with `readRDS()`.
 
 ```{r}
 loaded_result <- readRDS(
-  "output/analysis_result.rds"
+  "../output/analysis_result_19.rds"
 )
 
 loaded_result
@@ -348,7 +348,7 @@ Import the data and create an analysis result.
 
 ```{r}
 final_result <- read.csv(
-  "data/sample_sales_19.csv"
+  "../data/sample_sales_19.csv"
 ) |>
   filter(
     !is.na(category),
@@ -371,7 +371,7 @@ Export the result.
 ```{r}
 write.csv(
   final_result,
-  "output/category_sales_summary.csv",
+  "../output/category_sales_summary_19.csv",
   row.names = FALSE
 )
 ```
@@ -400,7 +400,7 @@ sample_sales_19.csv
     Export
        |
        v
-category_sales_summary.csv
+category_sales_summary_19.csv
 ```
 
 The important point is that file input and output are not isolated operations.

@@ -1,0 +1,84 @@
+---
+title: "Forecasting monthly sales"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC10 · Monthly sales in JPY** · Synthetic retail series · Last 12 months reserved for evaluation
+
+<div class="kpis">
+<div>Trend + season MAE<strong>`r yen(s$mae_jpy[2])` JPY</strong></div>
+<div>Prior year MAE<strong>`r yen(s$mae_jpy[1])` JPY</strong></div>
+<div>Next six months<strong>`r yen(sum(a$future$forecast))` JPY</strong></div>
+</div>
+
+## Would the model have helped last year?
+
+```{r backtest, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Actual sales and two fixed-origin predictions for the last twelve months"}
+b <- a$backtest
+f <- a$future
+par(mar=c(4,5,1,1), las=1)
+matplot(cbind(b$actual,b$forecast,b$seasonal_naive)/1000,
+        type="o", col=c(navy,teal,rust), lty=c(1,2,3), lwd=2, pch=c(16,1,3),
+        xaxt="n", xlab="", ylab="Thousands of JPY")
+axis(1,1:12,b$month,cex.axis=0.72)
+legend("topleft", c("Actual","Trend + season","Prior year"),
+       col=c(navy,teal,rust), lty=1:3, lwd=2, bty="n", cex=0.85)
+```
+
+Both methods use the same cutoff. The prior-year benchmark repeats each
+month's sales from one year earlier. The regression adds a linear time trend
+and estimates a separate seasonal effect for each calendar month.
+
+```{r metrics, echo=FALSE}
+knitr::kable(data.frame(c("Prior year","Trend + season"), yen(s$mae_jpy), yen(s$rmse_jpy)),
+             col.names=c("Method","MAE (JPY)","RMSE (JPY)"), align="lrr")
+```
+
+## Six months beyond the sample
+
+```{r future, echo=FALSE, fig.width=9, fig.height=3.6, fig.alt="Last twelve actual sales and six forecast months with a prediction band"}
+t <- 13:18
+par(mar=c(4,5,1,1), las=1)
+plot(1:18, c(b$actual,f$forecast)/1000, type="n", xaxt="n",
+     ylim=range(b$actual,f$lower,f$upper)/1000, xlab="", ylab="Thousands of JPY")
+axis(1,c(1,4,7,10,13,16,18),c(b$month,f$month)[c(1,4,7,10,13,16,18)])
+polygon(c(t,rev(t)), c(f$lower,rev(f$upper))/1000, col="#b6e2d8",border=NA)
+lines(1:12,b$actual/1000,type="o",pch=16,col=navy,lwd=2)
+abline(v=12.5,lty=3)
+lines(t,f$forecast/1000,type="o",pch=16,col=teal,lwd=2)
+```
+
+The dotted line marks the end of observed sales. The shaded area shows
+individual 95% prediction intervals after refitting on all observations.
+
+```{r table, echo=FALSE}
+knitr::kable(data.frame(f$month,yen(f$forecast),yen(f$lower),yen(f$upper)),
+             col.names=c("Month","Forecast (JPY)","95% lower","95% upper"),align="lrrr")
+```
+
+One holdout year gives limited evidence. Trend breaks, changing seasonal
+patterns or correlated errors can make these intervals unreliable.

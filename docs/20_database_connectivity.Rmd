@@ -11,7 +11,7 @@ In Chapter 19, we imported data from files such as CSV and Excel. In real system
 
 This chapter introduces the workflow:
 
-**Connect → Query → Import → Analyze → Disconnect**
+**Connect → Query → Import → Disconnect → Analyze**
 
 We use **SQLite** so the example can run locally without configuring a separate database server.
 
@@ -69,14 +69,16 @@ Database
 
 ## 3. Prepare a Sample Database
 
-This chapter uses:
+The sample database is stored at this path relative to the project root:
 
 ``` text
 data/sample_database_20.sqlite
 ```
 
+When you knit this document, R starts in `docs/`. Use `../data/` to reach the same database that the companion script opens from the project root with `data/`.
+
 ```{r}
-database_path <- "data/sample_database_20.sqlite"
+database_path <- "../data/sample_database_20.sqlite"
 file.exists(database_path)
 ```
 
@@ -86,23 +88,33 @@ SQLite stores the database in a file, so no separate database server is required
 
 ## 4. Create a Database Connection
 
+Each database example uses a short-lived connection. Define the helper below before running the queries.
+
 ```{r}
-con <- dbConnect(
-  SQLite(),
-  database_path
-)
+with_sales_db <- function(action) {
+  if (!file.exists(database_path)) {
+    stop("Sample database not found: ", database_path,
+         ". Check the working directory and the sample file.")
+  }
+
+  con <- dbConnect(SQLite(), database_path, flags = RSQLite::SQLITE_RO)
+  on.exit(dbDisconnect(con), add = TRUE)
+  action(con)
+}
 ```
 
-`con` represents the active connection.
+Pass a function to `with_sales_db()` for each example. The helper checks the path before opening the file. The read-only flag `SQLITE_RO` prevents SQLite from creating a missing database or changing the sample data.
 
 ------------------------------------------------------------------------
 
 ## 5. Check the Connection
 
 ```{r}
-dbIsValid(con)
-dbListTables(con)
-dbListFields(con, "sales")
+with_sales_db(function(con) {
+  print(dbIsValid(con))
+  print(dbListTables(con))
+  dbListFields(con, "sales")
+})
 ```
 
 These functions help inspect the database before querying data.
@@ -112,10 +124,12 @@ These functions help inspect the database before querying data.
 ## 6. Read a Database Table
 
 ```{r}
-sales_data <- dbReadTable(
-  con,
-  "sales"
-)
+sales_data <- with_sales_db(function(con) {
+  dbReadTable(
+    con,
+    "sales"
+  )
+})
 
 head(sales_data)
 str(sales_data)
@@ -128,17 +142,19 @@ For small datasets, reading a complete table is convenient. For large tables, SQ
 ## 7. Execute a SQL Query
 
 ```{r}
-query_result <- dbGetQuery(
-  con,
-  "
-  SELECT
-      category,
-      SUM(sales) AS total_sales
-  FROM sales
-  GROUP BY category
-  ORDER BY total_sales DESC
-  "
-)
+query_result <- with_sales_db(function(con) {
+  dbGetQuery(
+    con,
+    "
+    SELECT
+        category,
+        SUM(sales) AS total_sales
+    FROM sales
+    GROUP BY category
+    ORDER BY total_sales DESC
+    "
+  )
+})
 
 query_result
 ```
@@ -150,19 +166,21 @@ SQL performs the aggregation in the database and returns the result to R.
 ## 8. Filter Data with SQL
 
 ```{r}
-tokyo_sales <- dbGetQuery(
-  con,
-  "
-  SELECT
-      order_id,
-      category,
-      region,
-      sales
-  FROM sales
-  WHERE region = 'Tokyo'
-  ORDER BY sales DESC
-  "
-)
+tokyo_sales <- with_sales_db(function(con) {
+  dbGetQuery(
+    con,
+    "
+    SELECT
+        order_id,
+        category,
+        region,
+        sales
+    FROM sales
+    WHERE region = 'Tokyo'
+    ORDER BY sales DESC
+    "
+  )
+})
 
 tokyo_sales
 ```
@@ -174,17 +192,19 @@ Filtering in SQL can reduce the amount of data transferred into R.
 ## 9. Import Query Results into R
 
 ```{r}
-analysis_data <- dbGetQuery(
-  con,
-  "
-  SELECT
-      category,
-      region,
-      sales
-  FROM sales
-  WHERE sales >= 2000
-  "
-)
+analysis_data <- with_sales_db(function(con) {
+  dbGetQuery(
+    con,
+    "
+    SELECT
+        category,
+        region,
+        sales
+    FROM sales
+    WHERE sales >= 2000
+    "
+  )
+})
 
 analysis_data
 ```
@@ -218,16 +238,18 @@ SQL can retrieve the required data, and R can continue the analytical workflow.
 ```{r}
 region_name <- "Osaka"
 
-parameter_result <- dbGetQuery(
-  con,
-  "
-  SELECT order_id, category, region, sales
-  FROM sales
-  WHERE region = ?
-  ORDER BY sales DESC
-  ",
-  params = list(region_name)
-)
+parameter_result <- with_sales_db(function(con) {
+  dbGetQuery(
+    con,
+    "
+    SELECT order_id, category, region, sales
+    FROM sales
+    WHERE region = ?
+    ORDER BY sales DESC
+    ",
+    params = list(region_name)
+  )
+})
 
 parameter_result
 ```
@@ -241,11 +263,14 @@ This is preferable when query values come from variables or external input.
 ## 12. Disconnect from the Database
 
 ```{r}
-dbDisconnect(con)
-dbIsValid(con)
+closed_con <- with_sales_db(function(con) {
+  print(dbIsValid(con))
+  con
+})
+dbIsValid(closed_con)
 ```
 
-After disconnecting, `dbIsValid(con)` should return `FALSE`.
+The helper registers `dbDisconnect(con)` with `on.exit()` as soon as the connection opens. R closes the connection when the helper returns or a query fails. Here we return the connection only to check its status. Expect `TRUE` inside the helper and `FALSE` afterward.
 
 A good habit is:
 
@@ -255,19 +280,18 @@ A good habit is:
 
 ## 13. Build a Database Analysis Workflow
 
-```{r}
-con <- dbConnect(
-  SQLite(),
-  database_path
-)
+The query returns a data frame. The connection closes before `dplyr` groups and summarizes the rows in R.
 
-final_result <- dbGetQuery(
-  con,
-  "
-  SELECT category, region, sales
-  FROM sales
-  "
-) |>
+```{r}
+final_result <- with_sales_db(function(con) {
+  dbGetQuery(
+    con,
+    "
+    SELECT category, region, sales
+    FROM sales
+    "
+  )
+}) |>
   group_by(category) |>
   summarise(
     total_sales = sum(sales),
@@ -277,8 +301,6 @@ final_result <- dbGetQuery(
   arrange(desc(total_sales))
 
 final_result
-
-dbDisconnect(con)
 ```
 
 The complete workflow is:
@@ -292,9 +314,9 @@ sample_database_20.sqlite
           ↓
     R Data Frame
           ↓
-       Analyze
-          ↓
      Disconnect
+          ↓
+       Analyze
 ```
 
 ------------------------------------------------------------------------
@@ -313,7 +335,7 @@ sample_database_20.sqlite
 
 The main idea is:
 
-**Connect → Query → Import → Analyze → Disconnect**
+**Connect → Query → Import → Disconnect → Analyze**
 
 SQL and R can be used together: SQL handles database-side retrieval and filtering, while R continues the analysis.
 

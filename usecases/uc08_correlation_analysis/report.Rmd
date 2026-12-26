@@ -1,0 +1,69 @@
+---
+title: "How closely do visits track orders?"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC08 · Store traffic and orders** · `r s$stores` synthetic stores
+
+<div class="kpis">
+<div>Pearson r<strong>`r fmt(s$pearson,3)`</strong></div>
+<div>Spearman rho<strong>`r fmt(s$spearman,3)`</strong></div>
+<div>Largest influence<strong>`r s$most_influential`</strong></div>
+</div>
+
+## Does one store change the picture?
+
+```{r scatter, echo=FALSE, fig.width=9, fig.height=4, fig.alt="Store orders versus visitors, highlighting the store with the largest influence on Pearson correlation"}
+highlight <- x$store_id == s$most_influential
+par(mar=c(4,4,1,1), las=1)
+plot(x$visitors, x$orders, xlab="Visitors", ylab="Orders", pch=19, cex=1.25,
+     col=ifelse(highlight,rust,teal))
+abline(lm(orders ~ visitors, data=x), col=navy, lwd=2)
+text(x$visitors[highlight], x$orders[highlight], x$store_id[highlight],
+     pos=if (x$visitors[highlight] > mean(range(x$visitors))) 2 else 4, col=rust)
+```
+
+The line uses every store. Pearson measures linear association. Spearman
+compares ranks and describes monotonic association.
+
+<div class="note">
+Omitting **`r s$most_influential`** changes Pearson r from
+**`r fmt(s$pearson,3)`** to **`r fmt(s$pearson_without,3)`**.
+Check traffic counters and the reporting period before deciding whether
+the highlighted observation needs correction.
+</div>
+
+## Five largest changes after omitting one store
+
+```{r sensitivity, echo=FALSE}
+knitr::kable(head(a$sensitivity,5), format="html", escape=TRUE, digits=3,
+             col.names=c("Omitted store","Pearson r","Spearman rho","Change in r"))
+```
+
+The full sample remains the primary result. Each row removes just one store.
+The change is the recalculated Pearson coefficient minus the full coefficient.
+A blank or NA coefficient means that a variable became constant.
+A correlation cannot tell us how many extra orders a traffic campaign would cause.

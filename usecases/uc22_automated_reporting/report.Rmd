@@ -1,0 +1,61 @@
+---
+title: "Regional performance"
+output: html_document
+params:
+  region: "All"
+  orders: null
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+x <- if (is.null(params$orders)) read_sample("data/sample.csv") else params$orders
+a <- sales_view(x,params$region)
+s <- a$summary
+yen <- function(v) formatC(v,format="f",digits=0,big.mark=",")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC22 · Automated sales brief** · Area: `r s$region`
+
+<div class="kpis">
+<div>Sales · JPY<strong>`r yen(s$sales_jpy)`</strong></div>
+<div>Orders<strong>`r s$orders`</strong></div>
+<div>Average order · JPY<strong>`r yen(s$aov_jpy)`</strong></div>
+</div>
+
+## Monthly sales
+
+```{r monthly, echo=FALSE, fig.width=9, fig.height=3.6, fig.alt="Revenue by month in yen"}
+m <- a$monthly
+par(mar=c(3,6,1,1),las=1)
+centers <- barplot(m$sales_jpy, names.arg=m$month,col=teal,border=NA,
+                   ylim=c(0,max(1,m$sales_jpy)*1.2))
+text(centers,m$sales_jpy,labels=yen(m$sales_jpy),pos=3,col=navy)
+```
+
+## Category mix
+
+```{r mix, echo=FALSE}
+mix <- aggregate(sales_jpy ~ category, a$orders, sum)
+mix$share <- if (s$sales_jpy>0) paste0(fmt(100*mix$sales_jpy/s$sales_jpy,1),"%") else "N/A"
+knitr::kable(mix,col.names=c("Category","Sales (JPY)","Share"),format.args=list(big.mark=","))
+```
+
+This brief contains only the selected area. Compare the three regional
+totals with the overall report using the batch manifest. Do not add the
+overall row to its component regions.

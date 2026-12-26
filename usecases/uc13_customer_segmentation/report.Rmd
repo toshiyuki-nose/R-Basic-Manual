@@ -1,0 +1,76 @@
+---
+title: "From RFM rules to customer clusters"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+pct <- function(v) ifelse(is.na(v), "N/A", paste0(fmt(100*v,1), "%"))
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC13 · Customer segmentation** · Synthetic UC04 profiles · Three clusters
+
+<div class="kpis">
+<div>Customers<strong>`r nrow(x)`</strong></div>
+<div>Largest group<strong>`r max(s$customers)` customers</strong></div>
+<div>Between-cluster variation<strong>`r fmt(a$diagnostics$explained_pct[2],1)`%</strong></div>
+</div>
+
+## Which purchase patterns belong together?
+
+```{r map, echo=FALSE, fig.width=9, fig.height=4.4, fig.alt="Days since last purchase and total spend, colored by cluster with size indicating purchase frequency"}
+p <- a$assignments
+colors <- c(K1=teal,K2=rust,K3=navy)
+par(mar=c(4,4,1,1),las=1)
+plot(p$recency_days,p$monetary_jpy/1000, xlab="Days since last order",
+     ylab="Spend (JPY thousands)", pch=21, col="white", bg=colors[p$cluster],
+     cex=1+sqrt(p$frequency), ylim=c(0,1.17*max(p$monetary_jpy)/1000))
+legend("topright",names(colors),col=colors,pch=16,bty="n",horiz=TRUE)
+```
+
+Larger points represent more orders. K-means uses standardized recency,
+frequency and spending. The table translates the cluster means back into
+days, orders and yen. K1 has the lowest mean recency.
+
+```{r profiles, echo=FALSE}
+knitr::kable(s, digits=2, col.names=c("Cluster","Mean days","Mean orders","Mean JPY","Customers"))
+```
+
+## Compare with the UC04 rules
+
+```{r cross, echo=FALSE}
+knitr::kable(a$comparison, format="html", escape=TRUE)
+```
+
+The rules use fixed thresholds. K-means groups customers by distance.
+A row spanning multiple clusters highlights diversity within a rule-based
+segment. The earlier labels were hidden during fitting.
+
+## Why three groups?
+
+```{r sizes, echo=FALSE}
+knitr::kable(a$diagnostics, digits=2, col.names=c("Groups","Within-cluster sum of squares","Between / total (%)"))
+```
+
+Three groups make a compact example. More groups can reduce within-cluster
+variation without yielding more useful segments. These 15 profiles cannot
+establish how stable the groups would be in a larger population.

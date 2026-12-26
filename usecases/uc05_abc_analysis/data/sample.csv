@@ -1,0 +1,31 @@
+line_id,product_id,product_name,sales_jpy
+L101,P01,Monitor,216000
+L102,P02,Office chair,150000
+L103,P03,Desk,93000
+L104,P04,Keyboard,33000
+L105,P05,Dock,27000
+L106,P06,Webcam,21000
+L107,P07,Headset,18000
+L108,P08,Mouse,13200
+L109,P09,USB hub,7200
+L110,P10,Laptop stand,6000
+L111,P11,Desk lamp,4800
+L112,P12,HDMI cable,3600
+L113,P13,Mouse pad,3000
+L114,P14,Cable clips,2400
+L115,P15,Pen holder,1800
+L116,P01,Monitor,144000
+L117,P02,Office chair,100000
+L118,P03,Desk,62000
+L119,P04,Keyboard,22000
+L120,P05,Dock,18000
+L121,P06,Webcam,14000
+L122,P07,Headset,12000
+L123,P08,Mouse,8800
+L124,P09,USB hub,4800
+L125,P10,Laptop stand,4000
+L126,P11,Desk lamp,3200
+L127,P12,HDMI cable,2400
+L128,P13,Mouse pad,2000
+L129,P14,Cable clips,1600
+L130,P15,Pen holder,1200

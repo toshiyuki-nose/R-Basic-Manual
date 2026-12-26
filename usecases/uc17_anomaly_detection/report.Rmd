@@ -1,0 +1,69 @@
+---
+title: "Finding unusual order volumes"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+yen <- function(v) formatC(v, digits=0,format="f",big.mark=",")
+pct <- function(v) paste0(fmt(v*100,1),"%")
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC17 · Daily order monitoring** · Synthetic series · 28-day trailing window
+
+<div class="kpis">
+<div>Days scored<strong>`r s$scored`</strong></div>
+<div>Spikes<strong>`r s$spikes`</strong></div>
+<div>Drops<strong>`r s$drops`</strong></div>
+</div>
+
+## Which days warrant a review?
+
+```{r trend, echo=FALSE, fig.width=9, fig.height=3.8, fig.alt="Daily orders, historical median, alert band and flagged observations"}
+p <- a$scores
+hi <- p$center + s$threshold*p$spread
+lo <- p$center - s$threshold*p$spread
+par(mar=c(4,4,1,1),las=1)
+plot(x$date,x$orders,type="n",ylim=range(x$orders,hi,lo),xlab="",ylab="Orders")
+polygon(as.numeric(c(p$date,rev(p$date))),c(hi,rev(lo)),col="#d5eee9",border=NA)
+lines(x$date,x$orders,col=navy,lwd=1.5)
+lines(p$date,p$center,col=teal,lwd=2)
+points(a$alerts$date,a$alerts$orders,pch=19,col=rust,cex=1.3)
+```
+
+The shaded band uses only the previous 28 observations. The teal line is
+their median. Orange points fall outside the band. The first 28 days
+establish the baseline.
+
+## Alert log
+
+```{r alerts, echo=FALSE}
+if (s$alerts) {
+  knitr::kable(a$alerts,digits=2,row.names=FALSE,
+               col.names=c("Date","Orders","Median","Scaled MAD","Robust z","Flag"))
+} else cat("No alerts at this threshold.")
+```
+
+A narrow band can flag ordinary days. Compare the dates with promotions,
+holidays and data collection incidents. Evaluate the cost of missed events
+and false alarms before changing the threshold. A flat baseline flags any
+departure and leaves the standardized score undefined.

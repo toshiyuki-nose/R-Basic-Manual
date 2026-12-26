@@ -1,0 +1,92 @@
+---
+title: "Customer analysis | RFM"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze_rfm()
+s <- a$summary
+d <- a$segments
+people <- a$customers
+yen <- function(x) formatC(x, format = "f", digits = 0, big.mark = ",")
+pct <- function(x) sprintf("%.2f%%", x)
+risk <- subset(d, segment == "At risk")
+```
+
+<style>
+.main-container {max-width:1020px; font-family:Arial,sans-serif;color:#18354a;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin-top:30px;}
+.metrics {display:flex;flex-wrap:wrap;gap:10px;margin:18px 0;}
+.metrics div {flex:1;min-width:130px;background:#153950;color:white;padding:16px;border-radius:5px;}
+.metrics div:last-child {background:#096d62;}
+.metrics strong {display:block;font-size:27px;}
+.note {background:#fff3df;border-left:4px solid #c27419;padding:15px;}
+.scroll {overflow-x:auto;} table {font-size:14px;font-variant-numeric:tabular-nums;}
+</style>
+
+**UC04 · Synthetic purchases** · `r s$start_date` through `r s$as_of` · `r s$excluded_orders` orders outside the window
+
+<div class="metrics">
+<div>Customers<strong>`r s$customers`</strong></div>
+<div>Orders<strong>`r s$orders`</strong></div>
+<div>Sales · JPY<strong>`r yen(s$sales_jpy)`</strong></div>
+<div>Segments observed<strong>`r nrow(d)`</strong></div>
+</div>
+
+## Which customers deserve a closer look?
+
+<div class="note">
+<strong>At risk · `r sum(risk$customers)` customers · JPY `r yen(sum(risk$sales_jpy))` in past purchases</strong><br>
+These customers last bought over 90 days ago and either placed at least four
+orders or spent at least JPY 30,000. Check their typical purchase intervals
+before planning outreach. Past purchases do not measure future losses.
+</div>
+
+## Customer share versus sales share
+
+```{r shares, echo=FALSE, fig.width=9, fig.height=4, fig.alt="Customer share and sales share by segment"}
+par(mar = c(3, 9, 1, 1))
+bars <- rbind(rev(d$customer_pct), rev(d$sales_pct))
+colors <- c("#91b3ce", "#08756b")
+barplot(bars, beside = TRUE, horiz = TRUE, names.arg = rev(d$segment),
+        col = colors, border = NA, las = 1, axes = FALSE,
+        xlim = c(0, max(10, ceiling(max(bars)/10) * 10)))
+ticks <- pretty(c(0, max(bars)))
+axis(1, at = ticks, labels = paste0(ticks, "%"), col = NA, col.axis = "#18354a")
+```
+
+<span style="color:#436f96">**Light blue · Customers**</span> &nbsp;
+<span style="color:#08756b">**Teal · Sales**</span>
+
+<div class="scroll">
+```{r totals, echo=FALSE}
+knitr::kable(data.frame(d$segment, d$customers, pct(d$customer_pct), d$orders,
+                        yen(d$sales_jpy), pct(d$sales_pct)), format = "html",
+             col.names = c("Segment","Customers","Customer share","Orders","JPY","Sales share"),
+             align = "lrrrrr")
+```
+</div>
+
+## How to read a customer profile
+
+Read the code from left to right. **R** scores days since the last purchase
+(3 for 0–30, 2 for 31–90, 1 for 91 or more). **F** scores orders
+(1 for one, 2 for two or three, 3 for four or more). **M** scores total
+spend (1 below JPY 10,000, 2 below JPY 30,000, 3 otherwise).
+For example, 133 describes a customer who last bought over 90 days ago,
+placed at least four orders and spent at least JPY 30,000.
+
+<div class="scroll">
+```{r profiles, echo=FALSE}
+p <- people[order(people$recency_days, people$customer_id), ]
+knitr::kable(data.frame(p$customer_id, p$last_order, p$recency_days, p$frequency,
+                        yen(p$monetary_jpy), p$rfm, p$segment),
+             format = "html", escape = TRUE, align = "llrrrrl",
+             col.names = c("Customer","Last purchase","Days","Orders","JPY","RFM","Segment"))
+```
+</div>
+
+Only customers with a purchase in the window appear. A recent single purchase
+may belong to a returning customer whose earlier orders fall outside the window.
+The rules describe observed behavior. They do not predict churn.

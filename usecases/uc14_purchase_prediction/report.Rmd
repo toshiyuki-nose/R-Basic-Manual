@@ -1,0 +1,81 @@
+---
+title: "Who is likely to purchase?"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+source("scripts/analysis.R")
+a <- analyze()
+s <- a$summary
+x <- read_sample("data/sample.csv")
+fmt <- function(v, digits = 2) formatC(v, format = "f", digits = digits)
+pct <- function(v) ifelse(is.na(v), "N/A", paste0(fmt(100*v,1), "%"))
+teal <- "#00766c"
+navy <- "#203e58"
+rust <- "#bc511b"
+```
+
+<style>
+.main-container {max-width:980px;color:#19384d;font-family:Arial,sans-serif;}
+h1,h2 {font-weight:700;} h2 {font-size:22px;margin:30px 0 12px;}
+.kpis {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;}
+.kpis div {flex:1;min-width:155px;background:#19384d;color:white;padding:16px;border-radius:5px;}
+.kpis div:first-child {background:#00766c;}
+.kpis strong {display:block;font-size:26px;}
+.note {background:#edf6f4;border-left:4px solid #08766b;padding:15px;}
+table {font-variant-numeric:tabular-nums;font-size:14px;}
+.scroll {overflow-x:auto;}
+</style>
+
+**UC14 · Logistic regression** · Purchase within 30 days · Synthetic customers
+
+<div class="kpis">
+<div>Holdout AUC<strong>`r fmt(s$auc[2],3)`</strong></div>
+<div>Precision at 0.50<strong>`r pct(s$precision[2])`</strong></div>
+<div>Recall at 0.50<strong>`r pct(s$recall[2])`</strong></div>
+</div>
+
+## Does the model improve probability estimates?
+
+<div class="scroll">
+```{r comparison, echo=FALSE}
+knitr::kable(s[c("model","accuracy","precision","recall","f1","auc","brier")],
+             format="html", digits=3, col.names=c("Model","Accuracy","Precision","Recall","F1","AUC","Brier"))
+```
+</div>
+
+The baseline uses the training event rate for every customer. Precision
+is undefined when no positive predictions are made. AUC measures ranking
+quality across thresholds. Brier score is mean squared probability error,
+so lower is better. Neither metric measures the effect of contacting a customer.
+
+## What changes when the threshold moves?
+
+```{r thresholds, echo=FALSE, fig.width=9, fig.height=3.4, fig.alt="Actual buyers and nonbuyers flagged at three probability thresholds"}
+t <- a$thresholds
+par(mar=c(4,4,1,1), las=1)
+barplot(rbind(t$tp,t$fp), names.arg=fmt(t$threshold), horiz=FALSE,
+        col=c(teal,"#e6a160"), border=NA, xlab="Probability threshold",
+        ylab="Customers flagged", ylim=c(0,max(1,t$tp+t$fp)*1.15))
+legend("topright", c("Buyers","Nonbuyers"), fill=c(teal,"#e6a160"), bty="n")
+```
+
+```{r counts, echo=FALSE}
+knitr::kable(t[c("threshold","tp","fp","fn","precision","recall")],digits=3,
+             col.names=c("Cutoff","Buyers flagged","False positives","Missed buyers","Precision","Recall"))
+```
+
+At 0.50 the model flags **`r s$tp[2]+s$fp[2]` customers**, including
+**`r s$tp[2]` buyers**. A lower cutoff generally reaches more buyers and
+also increases unnecessary contacts. Select a policy on separate validation
+data using explicit costs before testing it on new customers.
+
+## How do the inputs relate to purchase?
+
+```{r effects, echo=FALSE}
+knitr::kable(a$coefficients,digits=3,col.names=c("Term","Log-odds coefficient","Exponentiated coefficient"))
+```
+
+For each predictor, the exponentiated coefficient multiplies the odds for
+a one-unit increase with other inputs fixed. The intercept gives baseline
+odds at zero inputs. These associations do not establish causality.

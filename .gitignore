@@ -1,8 +1,14 @@
 .Rhistory
 .RData
 .Ruserdata
-.Rproj.user
+.Rproj.user/
+.Renviron
+.Rprofile
+Rplots.pdf
 
-
+# Generated results and distribution candidates
 output/
 docs/*.html
+docs/*_files/
+docs/*_cache/
+/dist/
