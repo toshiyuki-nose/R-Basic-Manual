@@ -1,6 +1,6 @@
-# R Basic Manual v1.0.0 · Release candidate
+# R Basic Manual v1.0.0
 
-This is a draft for owner review. No release date has been set.
+Released December 26, 2026. The Git tag is `v1.0.0`.
 
 ## What is included
 
@@ -12,7 +12,7 @@ This is a draft for owner review. No release date has been set.
 - Consistent Chapter 19 export names, project-relative inputs and read-only
   access to the Chapter 20 sample database.
 
-The source ZIP excludes generated results, installed libraries, personal R
+The attached `R-Basic-Manual-v1.0.0.zip` excludes generated results, installed libraries, personal R
 settings, Git metadata and the repository's reference PDF. Extract it into
 a new folder. Open the project file with a fresh R session. For a quick
 check, run `source("scripts/01_hello_r.R")` and verify `result == 30`.
@@ -67,13 +67,3 @@ Rscript --vanilla usecases/check_cases.R --reports
   describe the supplied examples. Live UC23 results can change.
 - Schedulers, public hosting and distribution of prebuilt R libraries are
   outside the scope of this release.
-
-## Before publication
-
-- Review source changes and sample provenance. Decide on licensing and
-  confirm redistribution rights before publishing. The tracked reference
-  PDF may still appear in automatic Git source archives.
-- Verify the final candidate from a clean extraction with the dependencies
-  above. Review any platform-specific warnings.
-- After owner approval, record the release date and approved revision,
-  regenerate the archive and checksum, and verify the published contents.

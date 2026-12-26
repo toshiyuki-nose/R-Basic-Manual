@@ -13,7 +13,7 @@ manipulation, reporting, and complete analysis workflows.
 
 ## Choose a learning path
 
-This v1.0.0 release candidate contains **24 chapters and 25 independent
+Version 1.0.0 contains **24 chapters and 25 independent
 use cases**. Start with [Hello R](docs/01_hello_r.Rmd) or choose a project
 from the [case index](usecases/README.md).
 
